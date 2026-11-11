@@ -6,29 +6,33 @@ use Illuminate\Http\Request;
 use App\Models\CheckIn;
 use App\Http\Requests\CheckIn\{
     StoreCheckInRequest,
-    UpdateCheckInRequest
+    UpdateCheckInRequest,
+    GenerateCheckInReportRequest,
 };
 use App\Repositories\CheckIn\{
     StoreCheckInRepository,
     IndexCheckInRepository,
     UpdateCheckInRepository,
-    ShowCheckInRepository
+    ShowCheckInRepository,
+    GenerateCheckInReportRepository,
 };
 
 class CheckInController extends Controller
 {
-    protected $store, $index, $update, $show;
+    protected $store, $index, $update, $show, $generateReport;
 
     public function __construct(
         StoreCheckInRepository $store,
         IndexCheckInRepository $index,
         UpdateCheckInRepository $update,
-        ShowCheckInRepository $show
+        ShowCheckInRepository $show,
+        GenerateCheckInReportRepository $generateReport
     ) {
         $this->store = $store;
         $this->index = $index;
         $this->update = $update;
         $this->show = $show;
+        $this->generateReport = $generateReport;
     }
 
     public function index(Request $request)
@@ -53,5 +57,11 @@ class CheckInController extends Controller
     {
         $this->authorize('view', $checkIn);
         return $this->show->execute($checkIn);
+    }
+
+    public function generateReport(GenerateCheckInReportRequest $request)
+    {
+        $this->authorize('generateReport', CheckIn::class);
+        return $this->generateReport->execute($request);
     }
 }

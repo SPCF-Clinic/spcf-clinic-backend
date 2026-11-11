@@ -61,6 +61,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('dispensed-items', [DispensedItemController::class, 'index']);
 
     Route::apiResource('beds', BedController::class)->only(['index', 'store', 'destroy']);
+
+    Route::get('check-ins/report', [CheckInController::class, 'generateReport']);
     Route::apiResource('check-ins', CheckInController::class)->except(['destroy']);
 
     Route::apiResource('activity-logs', ActivityLogController::class)->only(['index', 'store']);

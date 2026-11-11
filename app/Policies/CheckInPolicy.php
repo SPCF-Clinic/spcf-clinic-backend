@@ -63,4 +63,9 @@ class CheckInPolicy
     {
         return false;
     }
+
+    public function generateReport(User $user): bool
+    {
+        return $user->hasRole(['Admin', 'Super Admin']);
+    }
 }
