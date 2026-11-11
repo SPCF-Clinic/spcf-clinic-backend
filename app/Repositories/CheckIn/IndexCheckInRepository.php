@@ -22,9 +22,12 @@ class IndexCheckInRepository extends BaseRepository
         if ($request->filled('search')) {
             $search = $request->search;
 
-            $checkIns->whereHas('user', function ($q) use ($search) {
+            // Grouped so the OR doesn't escape the date filters below.
+            $checkIns->where(function ($query) use ($search) {
+                $query->whereHas('user', function ($q) use ($search) {
                     $q->fullNameLike($search);
                 })->orWhere('reason_for_visit', 'like', "%{$search}%");
+            });
         }
 
         if ($request->filled('date_from')) {
@@ -34,18 +37,23 @@ class IndexCheckInRepository extends BaseRepository
             $checkIns->whereDate('check_in_time', '<=', $request->date_to);
         }
 
-        // Newest first; id breaks ties so pages are stable.
-        $checkIns = $checkIns
+        // Newest first; id breaks ties so results are stable.
+        $checkIns
             ->orderByDesc('check_in_time')
-            ->orderByDesc('id')
-            ->paginate($request->input('per_page', 20));
+            ->orderByDesc('id');
 
-        $paginationData = $this->pagePaginationData($checkIns);
-        $checkIns = CheckInResource::collection($checkIns);
+        // No per_page = "all": return every filtered item, unpaginated.
+        if ($request->filled('per_page')) {
+            $results = $checkIns->paginate((int) $request->per_page);
+            $paginationData = $this->pagePaginationData($results);
+        } else {
+            $results = $checkIns->get();
+            $paginationData = null;
+        }
 
         return $this->success('Check-ins retrieved successfully.', [
-            'check_ins' => $checkIns,
-            'pagination' => $paginationData
+            'check_ins' => CheckInResource::collection($results),
+            'pagination' => $paginationData,
         ], 200);
     }
 }
