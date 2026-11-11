@@ -35,28 +35,35 @@ class GenerateCheckInReportRepository extends BaseRepository
         $distributions = [];
         $unavailable = [];
 
-        // reason for visit (column on check_ins)
+        // reason for visit
         $reasonColumn = 'check_ins.' . config('checkin_report.reason_column');
         $distributions['reason_for_visit'] = $this->format(
             $baseQuery()
-                ->selectRaw("COALESCE(NULLIF({$reasonColumn}, ''), 'Unspecified') as label, COUNT(*) as count")
+                ->selectRaw("COALESCE(NULLIF(TRIM({$reasonColumn}), ''), 'Unspecified') as label, COUNT(*) as count")
                 ->groupBy('label')
                 ->orderByDesc('count')
                 ->get(),
             $total
         );
 
-        // personal info demographics
+        // personal info demographics (gender, religion, nationality, year level)
         foreach (array_keys(config('checkin_report.personal_info_fields')) as $dimension) {
-            if (! isset($fieldIds[$dimension])) {
+            if (empty($fieldIds[$dimension])) {
                 $distributions[$dimension] = [];
                 $unavailable[] = $dimension;
                 continue;
             }
 
+            $query = $baseQuery();
+            $aliases = $this->joinAnswers($query, $fieldIds[$dimension]);
+
+            $answers = collect($aliases)
+                ->map(fn ($alias) => "NULLIF(TRIM({$alias}.value), '')")
+                ->implode(', ');
+
             $distributions[$dimension] = $this->format(
-                $this->joinAnswer($baseQuery(), $fieldIds[$dimension])
-                    ->selectRaw("COALESCE(NULLIF(TRIM(ans.value), ''), 'Unspecified') as label, COUNT(*) as count")
+                $query
+                    ->selectRaw("COALESCE({$answers}, 'Unspecified') as label, COUNT(*) as count")
                     ->groupBy('label')
                     ->orderByDesc('count')
                     ->get(),
@@ -65,9 +72,12 @@ class GenerateCheckInReportRepository extends BaseRepository
         }
 
         // age groups (derived from birthdate)
-        if (isset($fieldIds['birthdate'])) {
-            $ageRows = $this->joinAnswer($baseQuery(), $fieldIds['birthdate'])
-                ->selectRaw($this->ageBucketSql() . ' as label, COUNT(*) as count')
+        if (! empty($fieldIds['birthdate'])) {
+            $query = $baseQuery();
+            [$alias] = $this->joinAnswers($query, [$fieldIds['birthdate'][0]]);
+
+            $ageRows = $query
+                ->selectRaw($this->ageBucketSql($alias) . ' as label, COUNT(*) as count')
                 ->groupBy('label')
                 ->get()
                 ->pluck('count', 'label');
@@ -88,12 +98,12 @@ class GenerateCheckInReportRepository extends BaseRepository
             'period'          => ['from' => $from, 'to' => $to],
             'total_check_ins' => $total,
             'distributions'   => $distributions,
-            'unavailable'     => $unavailable, // dimensions whose form field couldn't be found
+            'unavailable'     => $unavailable,
         ], 200);
     }
 
     /**
-     * Map each dimension to a personal_info_field id using the latest version's field_name.
+     * dimension => [personal_info_field ids], one id per configured source that was found.
      */
     private function resolveFieldIds(): array
     {
@@ -108,11 +118,14 @@ class GenerateCheckInReportRepository extends BaseRepository
         ];
 
         $resolved = [];
-        foreach ($targets as $dimension => $aliases) {
-            foreach ($aliases as $alias) {
-                if ($idsByName->has(mb_strtolower($alias))) {
-                    $resolved[$dimension] = $idsByName[mb_strtolower($alias)];
-                    break;
+        foreach ($targets as $dimension => $sources) {
+            foreach ($sources as $aliases) {
+                foreach ($aliases as $alias) {
+                    $key = mb_strtolower($alias);
+                    if ($idsByName->has($key)) {
+                        $resolved[$dimension][] = $idsByName[$key];
+                        break; // first matching alias wins for this source
+                    }
                 }
             }
         }
@@ -120,12 +133,25 @@ class GenerateCheckInReportRepository extends BaseRepository
         return $resolved;
     }
 
-    private function joinAnswer($query, int $fieldId)
+    /**
+     * Left-joins one user_personal_infos alias per field id; returns the aliases.
+     */
+    private function joinAnswers($query, array $fieldIds): array
     {
-        return $query->leftJoin('user_personal_infos as ans', function ($join) use ($fieldId) {
-            $join->on('ans.user_id', '=', 'check_ins.user_id')
-                 ->where('ans.personal_info_field_id', $fieldId);
-        });
+        $aliases = [];
+
+        foreach (array_values($fieldIds) as $i => $fieldId) {
+            $alias = "ans_{$i}";
+
+            $query->leftJoin("user_personal_infos as {$alias}", function ($join) use ($alias, $fieldId) {
+                $join->on("{$alias}.user_id", '=', 'check_ins.user_id')
+                     ->where("{$alias}.personal_info_field_id", $fieldId);
+            });
+
+            $aliases[] = $alias;
+        }
+
+        return $aliases;
     }
 
     private function format($rows, int $total): array
@@ -137,12 +163,12 @@ class GenerateCheckInReportRepository extends BaseRepository
         ])->values()->all();
     }
 
-    private function ageBucketSql(): string
+    private function ageBucketSql(string $alias): string
     {
-        $age = "TIMESTAMPDIFF(YEAR, STR_TO_DATE(ans.value, '%Y-%m-%d'), check_ins.check_in_time)";
+        $age = "TIMESTAMPDIFF(YEAR, STR_TO_DATE({$alias}.value, '%Y-%m-%d'), check_ins.check_in_time)";
 
         return "CASE
-            WHEN ans.value IS NULL OR ans.value = '' THEN 'Unspecified'
+            WHEN {$alias}.value IS NULL OR {$alias}.value = '' THEN 'Unspecified'
             WHEN {$age} IS NULL THEN 'Unspecified'
             WHEN {$age} < 18 THEN 'Under 18'
             WHEN {$age} BETWEEN 18 AND 20 THEN '18-20'
