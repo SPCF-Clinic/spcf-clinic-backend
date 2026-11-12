@@ -35,13 +35,19 @@ class IndexStudentRepository extends BaseRepository
         // queries.
         $this->applySort($query, $sortBy, $sortOrder);
 
-        $students = $query
-            ->with(['personalInfos', 'latestCheckIn.currentBed'])
-            ->paginate($perPage);
+        if ($request->filled('per_page')) {
+            $students = $query
+                ->with(['personalInfos', 'latestCheckIn.currentBed'])
+                ->paginate($perPage);
+            $paginationData = $this->pagePaginationData($students);
+        } else {
+            $students = $query->with(['personalInfos', 'latestCheckIn.currentBed'])->get();
+            $paginationData = null;
+        }
 
         return $this->success('Students retrieved successfully.', [
             'students' => StudentResource::collection($students),
-            'pagination' => $this->pagePaginationData($students),
+            'pagination' => $paginationData,
         ], 200);
     }
 
