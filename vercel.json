@@ -1,17 +1,13 @@
 {
   "version": 2,
+  "framework": null,
   "buildCommand": "",
-  "outputDirectory": "public",
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.7.3"
     }
   },
   "routes": [
-    {
-      "src": "/(css|js|images|build|storage)/(.*)",
-      "dest": "/public/$1/$2"
-    },
     {
       "src": "/(.*)",
       "dest": "/api/index.php"
@@ -25,8 +21,8 @@
     "APP_PACKAGES_CACHE": "/tmp/packages.php",
     "APP_ROUTES_CACHE": "/tmp/routes.php",
     "APP_SERVICES_CACHE": "/tmp/services.php",
-    "VIEW_COMPILED_PATH": "/tmp/views",
-    "CACHE_STORE": "array",
+    "VIEW_COMPILED_PATH": "/tmp",
+    "CACHE_DRIVER": "array",
     "LOG_CHANNEL": "stderr",
     "SESSION_DRIVER": "cookie"
   }
