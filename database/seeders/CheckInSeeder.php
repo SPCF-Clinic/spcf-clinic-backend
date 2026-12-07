@@ -27,7 +27,7 @@ class CheckInSeeder extends Seeder
     private function createCheckIn(User $user)
     {
         $status = fake()->boolean(50) ? 'Checked Out' : 'Checked In';
-        CheckIn::create([
+        CheckIn::firstOrCreate([
             'user_id' => $user->id,
             'bed_id' => fake()->numberBetween(1, 6),
             'current_bed_id' => fake()->boolean(70) ? fake()->numberBetween(1, 6) : null,

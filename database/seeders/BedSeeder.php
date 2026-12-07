@@ -16,7 +16,7 @@ class BedSeeder extends Seeder
         $beds = 6; // Number of beds to seed
 
         for ($i = 1; $i <= $beds; $i++) {
-            Bed::create([
+            Bed::firstOrCreate([
                 'bed_number' => 'Bed ' . str_pad($i, 2, '0', STR_PAD_LEFT),
                 'status' => 'Empty',
             ]);

@@ -2,19 +2,14 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use App\Models\Department;
 use App\Models\Course;
 
 class DepartmentSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        //'CCIS', 'COE', 'CON', 'COC', 'COB', 'CHTM', 'CASSED'
         $departments = [
             [
                 'code' => 'CCIS',
@@ -78,17 +73,21 @@ class DepartmentSeeder extends Seeder
         ];
 
         foreach ($departments as $departmentData) {
-            $department = Department::create([
-                'code' => $departmentData['code'],
-                'name' => $departmentData['name'],
-            ]);
+
+            $department = Department::updateOrCreate(
+                ['code' => $departmentData['code']],
+                ['name' => $departmentData['name']]
+            );
 
             foreach ($departmentData['courses'] as $courseData) {
-                Course::create([
-                    'department_id' => $department->id,
-                    'code' => $courseData['code'],
-                    'name' => $courseData['name'],
-                ]);
+
+                Course::updateOrCreate(
+                    ['code' => $courseData['code']],
+                    [
+                        'department_id' => $department->id,
+                        'name' => $courseData['name'],
+                    ]
+                );
             }
         }
     }

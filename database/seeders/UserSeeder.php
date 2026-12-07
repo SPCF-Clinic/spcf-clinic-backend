@@ -20,22 +20,26 @@ class UserSeeder extends Seeder
      * Run the database seeds.
      */
     public function run(): void
-    {
-        $superAdmin = User::create([
-            'username' => 'superadmin',
-            'password' => Hash::make('superadmin'),
-        ]);
-        $superAdmin->assignRole('Super Admin');
+{
+    // Create or retrieve Super Admin
+    $superAdmin = User::firstOrCreate(
+        ['username' => 'superadmin'],
+        ['password' => Hash::make('superadmin')]
+    );
 
-        $admins = ['admin1', 'admin2', 'admin3'];
-        foreach ($admins as $admin) {
-            $user = User::create([
-                'username' => $admin,
-                'password' => Hash::make('admin'),
-            ]);
-            $user->assignRole('Admin');
-        }
+    $superAdmin->assignRole('Super Admin');
 
+    // Create or retrieve Admin accounts
+    $admins = ['admin1', 'admin2', 'admin3'];
+
+    foreach ($admins as $admin) {
+        $user = User::firstOrCreate(
+            ['username' => $admin],
+            ['password' => Hash::make('admin')]
+        );
+
+        $user->assignRole('Admin');
+    }
         $personalInfoFields = $this->fieldsByName(PersonalInfoField::class);
         $medicalHistoryFields = $this->fieldsByName(MedicalHistoryField::class);
 
@@ -43,7 +47,7 @@ class UserSeeder extends Seeder
         foreach ($students as $student) {
             $studentId = $this->generateStudentId();
 
-            $user = User::create([
+            $user = User::firstOrCreate([
                 'username' => $studentId,
                 'password' => Hash::make('student'),
             ]);
